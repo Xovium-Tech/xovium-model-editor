@@ -575,6 +575,16 @@ void validateProject(const Json &document, const fs::path &workspace) {
         if (sensor.contains("xml"))
             xml(sensor["xml"]);
     }
+    if (document.contains("ardupilot")) {
+        const auto &ap = document.at("ardupilot");
+        if (!ap.is_object() || ap.size() != 2 || !field(ap, "system_id").is_number_integer())
+            fail("Invalid ArduPilot settings");
+        number(field(ap, "system_id"), "ArduPilot system ID", 1, 255, true);
+        auto imu = text(field(ap, "imu_id"), "ArduPilot IMU ID", true);
+        if (!imu.empty() && std::none_of(document["sensors"].begin(), document["sensors"].end(),
+              [&](const Json &s) { return s["type"] == "imu" && s["enabled"] && s["id"] == imu; }))
+            fail("Choose an enabled ArduPilot IMU in Vehicle settings");
+    }
     for (const auto &plugin : document["plugins"]) {
         auto parent = plugin.value("parent", std::string("__model__"));
         unique(plugin, "plugin", parent);
