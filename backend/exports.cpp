@@ -754,6 +754,7 @@ void gazebo(const Json &document, const fs::path &workspace, const fs::path &out
             } else
                 stem += c;
         }
+        if (system == "NavSat") stem = "navsat";
         auto node = worldXml.NewElement("plugin");
         node->SetAttribute("filename", ("gz-sim-" + stem + "-system").c_str());
         node->SetAttribute("name", ("gz::sim::systems::" + system).c_str());
