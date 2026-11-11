@@ -23,8 +23,11 @@ find_package(LibArchive REQUIRED)
 add_executable(mesh-import tools/mesh_import.cpp)
 target_link_libraries(mesh-import PRIVATE assimp::assimp PNG::PNG xovium_json)
 target_compile_options(mesh-import PRIVATE -Wall -Wextra -Wpedantic)
+add_library(xovium_world STATIC backend/world.cpp)
+target_link_libraries(xovium_world PUBLIC xovium_json tinyxml2::tinyxml2)
+target_compile_options(xovium_world PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(xovium-model-tool backend/main.cpp backend/project.cpp backend/exports.cpp)
-target_link_libraries(xovium-model-tool PRIVATE xovium_json tinyxml2::tinyxml2 LibArchive::LibArchive)
+target_link_libraries(xovium-model-tool PRIVATE xovium_world LibArchive::LibArchive)
 target_compile_definitions(xovium-model-tool PRIVATE
     XOVIUM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     XOVIUM_VERSION="${PROJECT_VERSION}"
@@ -53,7 +56,7 @@ if(XOVIUM_BUILD_GUI)
     target_include_directories(imguizmo PUBLIC "${XOVIUM_DEPS_DIR}/ImGuizmo/src")
     target_link_libraries(imguizmo PUBLIC imgui)
     add_executable(xovium-model-editor app/main.cpp)
-    target_link_libraries(xovium-model-editor PRIVATE rlImGui imguizmo xovium_json)
+    target_link_libraries(xovium-model-editor PRIVATE rlImGui imguizmo xovium_world)
     # Keep upstream raymath C-style aggregate initializers out of application diagnostics.
     target_include_directories(xovium-model-editor SYSTEM PRIVATE "${XOVIUM_DEPS_DIR}/raylib/src")
     target_compile_definitions(xovium-model-editor PRIVATE
