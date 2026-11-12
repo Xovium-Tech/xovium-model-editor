@@ -1,4 +1,5 @@
-#include "project.hpp"
+#include "world.hpp"
+#include <fstream>
 #include <cstdlib>
 #include <iostream>
 #include <map>
@@ -21,7 +22,7 @@ const char *usage =
     "fixed-wing|rover|custom]\n  [--root DIR] import FILE --workspace DIR [--mesh-helper "
     "EXE]\n  [--root DIR] save --workspace DIR --output FILE.xovmodel\n  [--root DIR] export "
     "--workspace DIR --target gazebo|isaac|sih|unreal|flightgear --output EMPTYDIR\n  "
-    "[--root DIR] validate --workspace DIR\n  [--root DIR] catalog\n  --version\n";
+    "[--root DIR] validate --workspace DIR\n  [--root DIR] catalog\n  [--root DIR] world FILE.sdf [--settings JSON --output NEW.sdf]\n  --version\n";
 [[noreturn]] void fail(const std::string &value) {
     throw std::runtime_error(value);
 }
@@ -67,6 +68,7 @@ int main(int argc, char **argv) {
             {"save", {"workspace", "output"}},
             {"export", {"workspace", "target", "output"}},
             {"validate", {"workspace"}},
+            {"world", {"settings", "output"}},
             {"catalog", {}}};
         if (!allowed.count(command))
             fail("Unknown command: " + command);
@@ -102,12 +104,18 @@ int main(int argc, char **argv) {
                 fail("--" + name + " is required");
             return options.at(name);
         };
-        if ((command == "import" && positional.size() != 1) ||
-            (command != "import" && !positional.empty()))
-            fail(command == "import" ? "Import requires exactly one source file"
-                                     : "Unexpected positional argument");
+        const bool takesFile = command == "import" || command == "world";
+        if (positional.size() != (takesFile ? 1u : 0u))
+            fail(takesFile ? "Expected one input file" : "Unexpected positional argument");
         Json result = {{"ok", true}};
-        if (command == "catalog")
+        if (command == "world") {
+            World world(positional.front());
+            if (!options.empty()) {
+                auto settings = Json::parse(std::ifstream(required("settings")));
+                world.save(settings, required("output"));
+            }
+            result = world.settings();
+        } else if (command == "catalog")
             result["catalog"] = sensorCatalog();
         else {
             auto workspace = fs::absolute(required("workspace"));
