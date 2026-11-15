@@ -792,6 +792,36 @@ struct Editor {
                 doc["vehicle"] = names[current];
             ui::Spacing();
             ui::TextWrapped("Select a sensor, visual or link to edit its mounting transform.");
+            ui::Separator();
+            ui::TextColored(accent, "ARDUPILOT SITL");
+            bool configured = doc.contains("ardupilot");
+            if (ui::Checkbox("Configure ArduPilot", &configured)) {
+                if (configured) doc["ardupilot"] = {{"system_id", 1}, {"imu_id", ""}};
+                else doc.erase("ardupilot");
+            }
+            if (configured) {
+                auto &ap = doc["ardupilot"];
+                int id = ap["system_id"];
+                ui::TextUnformatted("MAVLink system ID");
+                if (ui::InputInt("##system", &id)) ap["system_id"] = std::clamp(id, 1, 255);
+                ui::TextUnformatted("Gazebo IMU");
+                std::string label = ap["imu_id"] == "" ? "Automatic" : "Unavailable - reselect";
+                auto describe = [](const Json &sensor) {
+                    return sensor.at("parent").get<std::string>() + " / " + sensor.at("name").get<std::string>();
+                };
+                for (const auto &sensor : doc["sensors"])
+                    if (sensor["type"] == "imu" && sensor["enabled"] && ap["imu_id"] == sensor["id"])
+                        label = describe(sensor);
+                if (ui::BeginCombo("##imu", label.c_str())) {
+                    if (ui::Selectable("Automatic", ap["imu_id"] == "")) ap["imu_id"] = "";
+                    for (const auto &sensor : doc["sensors"])
+                        if (sensor["type"] == "imu" && sensor["enabled"] &&
+                            ui::Selectable(describe(sensor).c_str(), ap["imu_id"] == sensor["id"]))
+                            ap["imu_id"] = sensor["id"];
+                    ui::EndCombo();
+                }
+                ui::TextWrapped("Automatic uses the first enabled IMU. Native SITL uses its own sensors.");
+            }
             return;
         }
         ui::TextColored(accent, "%s", selection.c_str());
@@ -1062,6 +1092,8 @@ struct Editor {
         ui::BeginChild("scene", {220, available}, ImGuiChildFlags_Borders);
         ui::TextColored(accent, "SCENE");
         ui::BeginDisabled(busy);
+        if (ui::Selectable("Vehicle settings", selected < 0))
+            selected = -1;
         if (ui::Button("+ Sensor", {-1, 30}))
             ui::OpenPopup("Add sensor");
         if (ui::BeginPopup("Add sensor")) {
