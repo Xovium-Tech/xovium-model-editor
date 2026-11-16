@@ -3,7 +3,7 @@
 [![CI](https://github.com/Xovium-Tech/xovium-model-editor/actions/workflows/ci.yml/badge.svg)](https://github.com/Xovium-Tech/xovium-model-editor/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Xovium-Tech/xovium-model-editor)](https://github.com/Xovium-Tech/xovium-model-editor/releases/latest)
 
-A C++ desktop vehicle editor and headless model converter for Xovium. Open an existing vehicle or import a 3D asset, attach sensors, move and rotate their mounting points in 3D, and save a portable `.xovmodel` project or export simulator assets.
+A C++ desktop vehicle and world editor with a headless model converter for Xovium. Open an existing vehicle or import a 3D asset, attach sensors, move and rotate their mounting points in 3D, and save a portable `.xovmodel` project or export simulator assets.
 
 ## Supported formats and platforms
 
@@ -82,6 +82,31 @@ The runtime contains the two executables and `backend/sensors.json`, plus the JS
 Right-drag orbits the viewport, middle-drag pans, and the wheel zooms. **F** frames the model. **Ctrl+S** saves, **Ctrl+Z/Ctrl+Y** undo/redo, and **Delete** removes a selected sensor or plugin. The camera preview is a mounting preview, not simulated sensor output.
 
 Coordinates use metres with **X forward, Y left, Z up**. The inspector displays degrees; stored rotations use roll, pitch and yaw in radians. Sensors remain attached to their chosen link.
+
+### ArduPilot vehicle settings
+
+Under **Scene → Vehicle settings**, enable **Configure ArduPilot** to set a MAVLink system ID (1–255) and select the IMU used by the Xovium ArduPilot Gazebo launcher. The selection follows the sensor ID across renames. Choose **Automatic** to use the first enabled IMU. Reselect the IMU before saving if you delete or disable an explicitly selected sensor.
+
+These optional settings travel in the `ardupilot` object in `project.json`. Older projects default to system ID 1 and automatic IMU selection. The Xovium Installer supplies the Cessna and R1 actuator mappings. Native ArduPilot SITL uses its own sensors. A standalone Gazebo export still requires a flight controller bridge.
+
+### Edit a world
+
+Open **Worlds → Edit world** in the ArduPilot installer or start the editor directly.
+
+```bash
+./run.sh --world /path/to/shared/worlds/sitl/world.sdf
+```
+
+Edit the latitude, longitude, elevation and initial heading, or change Gazebo's maximum physics step and real-time factor. Drag a model origin in plan view or enter east, north, up and yaw in the inspector. The grid shows metres and the arrow shows the Xovium starting direction. Heading is clockwise from north in degrees. The `xovium_spawn` SDF frame stores yaw in radians from east. Native SITL reads the origin and heading. Gazebo also loads the edited scene and physics.
+
+The editor handles one named SDF world. It shows directly placed models and footprints of aligned box visuals. Relative frames, includes, meshes and plugin definitions remain in the XML. The editor leaves poses with explicit frame or rotation attributes untouched. Use **Ctrl+Z**, **Ctrl+Y** and **Ctrl+S** to undo, redo and save. Save checks for external edits and replaces the source atomically. Keep a backup when editing external SDF files, since XML formatting may change.
+
+For scripted changes, export the settings as JSON, edit that file, then write a new SDF beside the original to retain relative resource paths.
+
+```bash
+./run.sh --cli world world.sdf > settings.json
+./run.sh --cli world world.sdf --settings settings.json --output edited.sdf
+```
 
 ### Command line
 
