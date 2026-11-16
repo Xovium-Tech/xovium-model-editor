@@ -1227,8 +1227,10 @@ void theme() {
     s.Colors[ImGuiCol_TextDisabled] = muted;
     s.Colors[ImGuiCol_Border] = {.14f, .20f, .24f, 1};
 }
+#include "world_editor.hpp"
+
 int main(int argc, char **argv) {
-    fs::path root = XOVIUM_SOURCE_DIR, open;
+    fs::path root = XOVIUM_SOURCE_DIR, open, world;
     std::string screenshot, stateReport;
     int frames = 0;
     bool smoke = false;
@@ -1236,6 +1238,8 @@ int main(int argc, char **argv) {
         std::string a = argv[i];
         if (a == "--root" && i + 1 < argc)
             root = argv[++i];
+        else if (a == "--world" && i + 1 < argc)
+            world = argv[++i];
         else if (a == "--screenshot" && i + 1 < argc)
             screenshot = argv[++i];
         else if (a == "--state-report" && i + 1 < argc)
@@ -1246,13 +1250,14 @@ int main(int argc, char **argv) {
             smoke = true;
         else if (a == "--help") {
             std::cout << "Xovium Model Editor\nUsage: xovium-model-editor [--root PATH] "
-                         "[MODEL.xovmodel|MODEL.sdf|MESH]\n";
+                         "[MODEL.xovmodel|MODEL.sdf|MESH|--world WORLD.sdf]\n";
             return 0;
         } else
             open = a;
     }
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
-    InitWindow(1440, 900, "Xovium Model Editor");
+    if (world.empty() && open.filename() == "world.sdf") world = open;
+    InitWindow(1440, 900, world.empty() ? "Xovium Model Editor" : "Xovium World Editor");
     SetWindowMinSize(1100, 700);
     rlSetClipPlanes(.01, 100000);
     SetExitKey(KEY_NULL);
@@ -1266,7 +1271,9 @@ int main(int argc, char **argv) {
     theme();
     int result = 0;
     try {
-        {
+        if (!world.empty()) {
+            editWorld(world, frames, screenshot, stateReport);
+        } else {
             Editor editor(root);
             editor.init();
             editor.screenshot = screenshot;
