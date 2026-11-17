@@ -43,3 +43,28 @@ with tempfile.TemporaryDirectory() as folder:
         assert not (tmp / 'bad.sdf').exists()
     source.write_text('<sdf><world name="a"/><world name="b"/></sdf>')
     run('world', source, ok=False)
+    source.write_text('''<sdf version="1.9"><model name="plane"><link name="base_link">
+    <sensor name="imu_sensor" type="imu"><update_rate>250</update_rate></sensor>
+    <sensor name="gps" type="navsat"><update_rate>10</update_rate></sensor>
+    </link></model></sdf>''')
+    workspace = tmp / 'working'
+    run('import', source, '--workspace', workspace)
+    path = workspace / 'project.json'
+    document = json.loads(path.read_text())
+    imu = document['sensors'][0]
+    for invalid in [0, 256, 1.5, True]:
+        document['ardupilot'] = dict(system_id=invalid, imu_id='')
+        path.write_text(json.dumps(document))
+        run('validate', '--workspace', workspace, ok=False)
+    document['ardupilot'] = dict(system_id=42, imu_id=imu['id'])
+    imu['enabled'] = False
+    path.write_text(json.dumps(document))
+    run('validate', '--workspace', workspace, ok=False)
+    imu.update(enabled=True, name='renamed_imu')
+    path.write_text(json.dumps(document))
+    run('save', '--workspace', workspace, '--output', tmp / 'test.xovmodel')
+    run('import', tmp / 'test.xovmodel', '--workspace', tmp / 'reopened')
+    assert json.loads((tmp / 'reopened/project.json').read_text())['ardupilot'] == document['ardupilot']
+    run('export', '--workspace', tmp / 'reopened', '--target', 'gazebo', '--output', tmp / 'gazebo')
+    assert 'gz-sim-navsat-system' in (tmp / 'gazebo/world-systems.sdf').read_text()
+print('World and ArduPilot project round trips passed')
