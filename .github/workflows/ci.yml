@@ -59,3 +59,5 @@ jobs:
           "$tool" --root "$GITHUB_WORKSPACE" save --workspace "$smoke_dir/workspace" --output "$smoke_dir/ci.xovmodel"
           "$tool" --root "$GITHUB_WORKSPACE" import "$smoke_dir/ci.xovmodel" --workspace "$smoke_dir/reopened"
           "$tool" --root "$GITHUB_WORKSPACE" export --workspace "$smoke_dir/reopened" --target gazebo --output "$smoke_dir/gazebo"
+      - name: Validate SDF world and ArduPilot project round trips
+        run: python3 tests/world_and_sitl.py "$XOVIUM_BUILD_DIR/xovium-model-tool"
