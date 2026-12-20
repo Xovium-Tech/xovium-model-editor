@@ -26,6 +26,15 @@
       "type": "string",
       "minLength": 1
     },
+    "ardupilot": {
+      "type": "object",
+      "required": ["system_id", "imu_id"],
+      "additionalProperties": false,
+      "properties": {
+        "system_id": {"type": "integer", "minimum": 1, "maximum": 255},
+        "imu_id": {"type": "string"}
+      }
+    },
     "vehicle": {
       "enum": [
         "fixed-wing",
