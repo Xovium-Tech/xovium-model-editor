@@ -418,6 +418,32 @@ void addArchiveEntry(archive *archive, const std::string &name, const fs::path &
     }
     archiveCheck(archive_write_finish_entry(archive), archive, "Cannot finish archive entry");
 }
+std::string cameraSkipReason(const Json &sensor) {
+    if (!sensor.at("enabled").get<bool>())
+        return "disabled";
+    if (sensor.at("type") == "depth_camera")
+        return "depth_camera";
+    if (!sensor.contains("xml"))
+        return {};
+    // Imported SDF can specify optics or pixel formats outside the editable fields.
+    auto source = xml(sensor.at("xml"));
+    auto *node = source->RootElement();
+    if (localName(node) != "sensor" || attribute(node, "type") != "camera" ||
+        children(node, "camera").size() != 1)
+        return "unsupported_camera_xml";
+    auto *camera = child(node, "camera");
+    const auto format = trim(content(camera, "image/format", "R8G8B8"));
+    if (format != "R8G8B8" && format != "RGB_INT8")
+        return "unsupported_pixel_format";
+    if (child(camera, "distortion"))
+        return "distortion";
+    if (child(camera, "lens/intrinsics") || child(camera, "lens/projection"))
+        return "custom_intrinsics_or_projection";
+    if (trim(content(camera, "lens/type", "gnomonical")) != "gnomonical" ||
+        child(camera, "lens/custom_function"))
+        return "unsupported_lens";
+    return {};
+}
 } // namespace
 
 void setRoot(const fs::path &root) {
@@ -684,6 +710,49 @@ Json loadWorkspace(const fs::path &workspace) {
     auto document = readJson(workspace / "project.json");
     validateProject(document, workspace);
     return document;
+}
+Json cameraProfile(const fs::path &workspace) {
+    // loadWorkspace checks the whole project, including unique IDs, link references,
+    // mount pose, update rate and the sensor catalog's type and range constraints.
+    const auto document = loadWorkspace(workspace);
+    Json result{{"ok", true}, {"schema", "xovium.camera.v1"}, {"nominal", true},
+                {"model", document.at("name")}, {"cameras", Json::array()},
+                {"skipped", Json::array()}, {"warnings", document.value("warnings", Json::array())}};
+    for (const auto &sensor : document.at("sensors")) {
+        if (sensor.at("type") != "camera" && sensor.at("type") != "depth_camera")
+            continue;
+        const auto id = sensor.at("id").get<std::string>();
+        if (trim(id) != id || id.size() > 1024)
+            fail("Camera ID must be unpadded and at most 1024 bytes");
+        Json entry{{"sensor_id", id}, {"name", sensor.at("name")},
+                   {"parent_link", sensor.at("parent")}};
+        const auto reason = cameraSkipReason(sensor);
+        if (!reason.empty()) {
+            entry["reason"] = reason;
+            result["skipped"].push_back(entry);
+            continue;
+        }
+        // A sparse project may be valid for editing. Avoid assuming a renderer's
+        // defaults for fields needed to compare recorded images with the model.
+        const auto &p = sensor.at("parameters");
+        for (const char *key : {"width", "height", "horizontal_fov"})
+            if (!p.contains(key))
+                fail("Camera " + id + " is missing " + key);
+        const double fov = p.at("horizontal_fov");
+        const double focal = p.at("width").get<double>() / (2 * std::tan(fov / 2));
+        if (!(fov > 0 && fov < std::acos(-1.0)) || !std::isfinite(focal) || focal <= 0)
+            fail("Invalid pinhole field of view for camera " + id);
+        const auto &pose = sensor.at("pose");
+        entry.update(Json{{"format", "RGB8"}, {"projection", "pinhole"},
+                          {"width", p.at("width")}, {"height", p.at("height")},
+                          {"horizontal_fov_rad", fov}, {"focal_px", focal},
+                          {"rate_hz", sensor.at("rate_hz")},
+                          {"pose", {{"frame", "FLU"},
+                                    {"position_m", {pose[0], pose[1], pose[2]}},
+                                    {"rpy_rad", {pose[3], pose[4], pose[5]}}}}});
+        result["cameras"].push_back(entry);
+    }
+    return result;
 }
 void writeWorkspace(const Json &document, const fs::path &workspace) {
     if (fs::is_symlink(workspace))

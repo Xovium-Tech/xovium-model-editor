@@ -120,6 +120,36 @@ For scripted changes, export the settings as JSON, edit that file, then write a 
 
 Targets are `gazebo`, `isaac`, `sih`, `unreal` and `flightgear`. Use `./run.sh --cli --help` for all options. Imported models and source files are read without modification. Save/export writes are transactional; an export refuses to overwrite a nonempty directory.
 
+### Nominal camera profile
+
+Use the model tool to compare an authored camera with a recorded RGB stream. The
+`camera-profile` command reads an existing workspace and prints one JSON object
+to standard output. For a portable bundle, import it into a fresh workspace first.
+
+```bash
+workspace=$(mktemp -d)
+./run.sh --cli import /path/to/vehicle.xovmodel --workspace "$workspace"
+./run.sh --cli camera-profile --workspace "$workspace" > camera-profile.json
+```
+
+In schema `xovium.camera.v1`, each entry in `cameras` describes an enabled RGB8
+pinhole camera. Match recordings by the project's `sensor_id`. It survives renames
+and bundle round trips. Importing the original SDF again generates new IDs.
+
+- `width` and `height` are pixels. The tool computes horizontal `focal_px` as
+  `width / (2 * tan(horizontal_fov_rad / 2))`. The requested rate is `rate_hz`.
+- `pose.position_m` and `pose.rpy_rad` give the mount relative to `parent_link`.
+  The FLU axes point forward, left and up. Roll, pitch and yaw use radians.
+- `skipped` lists disabled cameras, depth cameras and incompatible SDF settings
+  such as monochrome images, lens distortion and custom intrinsics. Read
+  `warnings` for sensor types retained only in the source SDF. With no eligible
+  cameras, `cameras` is empty.
+
+The profile is nominal. It describes the editor settings before rendering.
+Measure hardware calibration, actual frame timing and runtime mounting separately.
+An invalid workspace, duplicate ID or missing image dimensions or field of view
+produces `ok: false` and a nonzero exit status. The command leaves the project unchanged.
+
 ## Project format and interoperability
 
 `.xovmodel` is a ZIP bundle containing versioned `project.json` and local assets. The document stores links, visuals, inertial properties, sensors, plugins and optional joints. Imported SDF is retained for dynamics and extension settings. The JSON schema is in [schema/model.schema.json](schema/model.schema.json).

@@ -61,3 +61,5 @@ jobs:
           "$tool" --root "$GITHUB_WORKSPACE" export --workspace "$smoke_dir/reopened" --target gazebo --output "$smoke_dir/gazebo"
       - name: Validate SDF world and ArduPilot project round trips
         run: python3 tests/world_and_sitl.py "$XOVIUM_BUILD_DIR/xovium-model-tool"
+      - name: Validate nominal camera profiles
+        run: python3 tests/camera_profile.py "$XOVIUM_BUILD_DIR/xovium-model-tool"

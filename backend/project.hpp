@@ -11,6 +11,7 @@ const Json &sensorCatalog();
 fs::path assetPath(const std::string &value, const fs::path &workspace = {}, bool mustExist = true);
 void validateProject(const Json &document, const fs::path &workspace = {});
 Json loadWorkspace(const fs::path &workspace);
+Json cameraProfile(const fs::path &workspace);
 Json newProject(const std::string &name, const std::string &vehicle);
 void writeWorkspace(const Json &document, const fs::path &workspace);
 Json importProject(const fs::path &source, const fs::path &workspace, const fs::path &helper = {});

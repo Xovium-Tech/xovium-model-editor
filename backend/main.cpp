@@ -22,7 +22,8 @@ const char *usage =
     "fixed-wing|rover|custom]\n  [--root DIR] import FILE --workspace DIR [--mesh-helper "
     "EXE]\n  [--root DIR] save --workspace DIR --output FILE.xovmodel\n  [--root DIR] export "
     "--workspace DIR --target gazebo|isaac|sih|unreal|flightgear --output EMPTYDIR\n  "
-    "[--root DIR] validate --workspace DIR\n  [--root DIR] catalog\n  [--root DIR] world FILE.sdf [--settings JSON --output NEW.sdf]\n  --version\n";
+    "[--root DIR] validate --workspace DIR\n  [--root DIR] camera-profile --workspace DIR\n  "
+    "[--root DIR] catalog\n  [--root DIR] world FILE.sdf [--settings JSON --output NEW.sdf]\n  --version\n";
 [[noreturn]] void fail(const std::string &value) {
     throw std::runtime_error(value);
 }
@@ -68,6 +69,7 @@ int main(int argc, char **argv) {
             {"save", {"workspace", "output"}},
             {"export", {"workspace", "target", "output"}},
             {"validate", {"workspace"}},
+            {"camera-profile", {"workspace"}},
             {"world", {"settings", "output"}},
             {"catalog", {}}};
         if (!allowed.count(command))
@@ -117,6 +119,8 @@ int main(int argc, char **argv) {
             result = world.settings();
         } else if (command == "catalog")
             result["catalog"] = sensorCatalog();
+        else if (command == "camera-profile")
+            result = cameraProfile(fs::absolute(required("workspace")));
         else {
             auto workspace = fs::absolute(required("workspace"));
             result["workspace"] = workspace.string();
